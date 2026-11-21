@@ -48,7 +48,7 @@ export const bgGradient2 =
 export const bgButton1 =
   "bg-gradient-to-r from-primary to-ring/60 text-primary-foreground before:absolute before:inset-0 before:z-[-1] before:bg-secondary/30 before:translate-y-full hover:before:translate-y-0 before:transition-transform before:duration-300";
 export const bgButton2 =
-  "border border-border bg-transparent text-foreground before:absolute! before:inset-0 before:z-[-1] before:bg-accent before:translate-y-full hover:before:translate-y-0 hover:text-accent-foreground before:transition-transfor before:duration-300";
+  "border border-border bg-transparent text-inherit before:absolute! before:inset-0 before:z-[-1] before:bg-accent before:translate-y-full hover:before:translate-y-0 hover:text-accent-foreground before:transition-transfor before:duration-300";
 export const bgButton3 =
   "bg-transparent! before:absolute before:inset-0 before:z-[-1] before:bg-muted/30  before:translate-y-full hover:before:translate-y-0 before:transition-transform before:duration-300";
 
