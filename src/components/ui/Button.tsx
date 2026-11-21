@@ -1,5 +1,6 @@
 import { type VariantProps, cva } from "class-variance-authority";
 import type { ButtonHTMLAttributes } from "react";
+import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { bgButton1, bgButton2, bgButton3 } from "@/constants/styles";
 
@@ -31,6 +32,7 @@ interface ButtonProps
     VariantProps<typeof ButtonStyles>,
     ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode | string;
+  asChild?: boolean;
 }
 
 const Button = ({
@@ -38,13 +40,21 @@ const Button = ({
   size,
   className,
   children,
+  asChild = false,
   ...props
 }: ButtonProps) => {
+  const classes = cn(ButtonStyles({ intent, size }), className);
+
+  if (asChild) {
+    return (
+      <Slot.Root className={classes} {...props}>
+        {children}
+      </Slot.Root>
+    );
+  }
+
   return (
-    <button
-      className={cn(ButtonStyles({ intent, size }), className)}
-      {...props}
-    >
+    <button className={classes} {...props}>
       <span className="relative z-10 flex items-center gap-2 pointer-events-none">
         {children}
       </span>

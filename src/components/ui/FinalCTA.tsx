@@ -2,6 +2,7 @@ import Button from "@/components/ui/Button";
 import { shadows, textBody3, textTitle2 } from "@/constants/styles";
 import { cn } from "@/lib/utils";
 import { Reveal } from "@/utils/reveal";
+import { Link } from "react-router-dom";
 
 const FinalCTA = () => {
   return (
@@ -23,12 +24,17 @@ const FinalCTA = () => {
             <div className="flex flex-col gap-4">
               <h2 className={textTitle2}>Ready to Retrofit?</h2>
               <p className={cn("text-muted-foreground", textBody3)}>
-                Start your calculation now and discover how much energy your
-                building could save with the right insulation upgrades.
+                Estimate how much heat your home loses and the annual heating
+                energy needed to replace it.
               </p>
             </div>
-            <Button size="fit" intent="primary" className="sm:px-6 py-3">
-              Start Free Calculation
+            <Button
+              asChild
+              size="fit"
+              intent="primary"
+              className="sm:px-6 py-3"
+            >
+              <Link to="/calculations">Start Free Calculation</Link>
             </Button>
           </div>
         </div>

@@ -4,7 +4,7 @@ export const footerLinks = [
   {
     title: "Product",
     links: [
-      { name: "Calculator", path: "#", id: uuidv4() },
+      { name: "Calculator", path: "/calculations", id: uuidv4() },
       { name: "Find Experts", path: "#", id: uuidv4() },
       { name: "Affiliate Suppliers", path: "#", id: uuidv4() },
     ],

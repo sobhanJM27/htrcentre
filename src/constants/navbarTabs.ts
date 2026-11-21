@@ -12,6 +12,11 @@ export const navbarTabs = [
     id: uuidv4(),
   },
   {
+    name: "Calculations",
+    path: "/calculations",
+    id: uuidv4(),
+  },
+  {
     name: "About Us",
     path: "/about-us",
     id: uuidv4(),

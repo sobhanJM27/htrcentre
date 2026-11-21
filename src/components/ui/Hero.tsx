@@ -5,6 +5,7 @@ import { sectionStyle, textTitle1, textTitle4 } from "@/constants/styles";
 import { cn } from "@/lib/utils";
 import { Reveal } from "@/utils/reveal";
 import Calculator from "./icons/Calculator";
+import { Link } from "react-router-dom";
 
 const Hero = () => {
   return (
@@ -31,12 +32,17 @@ const Hero = () => {
           Beyond a calculator We connect you with certified energy experts and
           verified affiliate suppliers.
         </p>
-        <a>
-          <Button intent="primary" size="lg" className="font-bold">
+        <Button
+          asChild
+          intent="primary"
+          size="lg"
+          className="w-fit gap-2 font-bold"
+        >
+          <Link to="/calculations">
             <Calculator className="w-5 h-5" />
             Start Thermal Assessment
-          </Button>
-        </a>
+          </Link>
+        </Button>
         <p className="max-w-xl pt-4">
           Calculate your building's insulation needs and find the best retrofit
           options with HTRC professional tools.

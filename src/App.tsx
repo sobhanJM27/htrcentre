@@ -8,6 +8,7 @@ import ScrollToTop from "./utils/scrollToTop";
 const Companies = lazy(() => import("./pages/public/Companies"));
 const Company = lazy(() => import("./pages/public/Company"));
 const AboutUs = lazy(() => import("./pages/public/AboutUs"));
+const Calculations = lazy(() => import("./pages/public/Calculations"));
 const NotFound = lazy(() => import("./pages/public/NotFound"));
 
 function App() {
@@ -38,6 +39,14 @@ function App() {
             element={
               <Suspense fallback={<Loader type="main" />}>
                 <AboutUs />
+              </Suspense>
+            }
+          />
+          <Route
+            path="calculations"
+            element={
+              <Suspense fallback={<Loader type="main" />}>
+                <Calculations />
               </Suspense>
             }
           />
