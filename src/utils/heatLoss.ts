@@ -95,6 +95,13 @@ function calculateRoomLoss(
   let radiation = 0;
   let infiltration = 0;
   let wattsPerDegree = 0;
+  const surfaceWatts: Record<SurfaceKind, number> = {
+    wall: 0,
+    ceiling: 0,
+    floor: 0,
+    window: 0,
+    door: 0,
+  };
 
   // Steps 6 and 8–9: estimate loss in the current condition.
   for (const surface of surfaces) {
@@ -110,10 +117,13 @@ function calculateRoomLoss(
       );
     }
 
-    conduction += conductionPerDegree * temperatureDifference;
-    radiation +=
+    const surfaceConduction = conductionPerDegree * temperatureDifference;
+    const surfaceRadiation =
       radiatingArea *
       (indoorFourthPower - (surface.insideTemperature + kelvinOffset) ** 4);
+    conduction += surfaceConduction;
+    radiation += surfaceRadiation;
+    surfaceWatts[surface.kind] += surfaceConduction + surfaceRadiation;
     wattsPerDegree +=
       conductionPerDegree +
       radiatingArea * (indoorFourthPower - surfaceKelvinAtOneDegree ** 4);
@@ -146,6 +156,7 @@ function calculateRoomLoss(
     infiltration,
     totalWatts,
     annualEnergy,
+    surfaceWatts,
   };
 }
 

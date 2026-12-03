@@ -1,205 +1,69 @@
-import Button from "@/components/ui/Button";
-import {
-  isOpening,
-  type SealLevel,
-  type SurfaceKind,
-  type ThermalSurface,
-} from "@/utils/heatLoss";
+import { useId, type ComponentProps } from "react";
 
 export const fieldClass =
-  "h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-card-foreground focus-visible:outline-2 focus-visible:outline-ring";
+  "h-12 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-base text-card-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
-const surfaceLabels: Record<SurfaceKind, string> = {
-  wall: "Exterior wall",
-  ceiling: "Ceiling / roof",
-  floor: "Floor",
-  window: "Window",
-  door: "Exterior door",
-};
+export const panelClass =
+  "min-w-0 rounded-xl border border-border bg-muted/40 p-4 sm:p-6";
 
-const sealLabels: Record<SealLevel, string> = {
-  unsealed: "Unsealed",
-  moderate: "Moderately sealed",
-  sealed: "Well sealed",
-};
+export const actionClass =
+  "h-12 w-full bg-none bg-[#237b57] text-white hover:bg-[#196347] before:hidden disabled:cursor-not-allowed disabled:opacity-55";
 
-export type SurfaceFields = {
-  id: string;
-  kind: SurfaceKind;
-  boundary: ThermalSurface["boundary"];
-  defaults?: ThermalSurface;
-};
-
-type NumberFieldProps = {
-  name: string;
+type Props = Omit<ComponentProps<"input">, "className" | "type"> & {
   label: string;
-  unit: string;
-  min: number;
-  defaultValue?: number;
+  unit?: string;
+  help?: string;
 };
 
-export function NumberField({
-  name,
-  label,
-  unit,
-  min,
-  defaultValue,
-}: NumberFieldProps) {
+export function NumberField({ label, unit, help, ...props }: Props) {
+  const helpId = useId();
+
   return (
-    <label className="grid content-start gap-1.5 text-sm font-medium">
+    <label className="grid min-w-0 content-start gap-2 text-sm font-medium">
       {label}
       <span className="relative block">
         <input
-          className={`${fieldClass} pe-18`}
+          className={unit ? `${fieldClass} pe-20` : fieldClass}
           type="number"
-          name={name}
-          aria-label={`${label} (${unit})`}
-          min={min}
+          inputMode="decimal"
           step="any"
           required
-          defaultValue={defaultValue}
+          aria-describedby={help ? helpId : undefined}
+          {...props}
         />
-        <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted-foreground">
-          {unit}
-        </span>
+        {unit && (
+          <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-muted-foreground">
+            {unit}
+          </span>
+        )}
       </span>
+      {help && <span id={helpId} className="font-normal leading-relaxed text-muted-foreground">{help}</span>}
     </label>
   );
 }
 
-type SurfaceEditorProps = {
-  surface: SurfaceFields;
-  index: number;
-  onChange: (surface: SurfaceFields) => void;
-  onRemove?: () => void;
-};
-
-export function SurfaceEditor({
-  surface,
-  index,
-  onChange,
-  onRemove,
-}: SurfaceEditorProps) {
-  const { id, kind, boundary, defaults } = surface;
+export function CalculatedField({
+  label,
+  value,
+  unit,
+}: {
+  label: string;
+  value: string;
+  unit: string;
+}) {
+  const id = useId();
 
   return (
-    <fieldset className="min-w-0 rounded-xl border border-border bg-muted/25 p-4">
-      <legend className="px-1.5 text-sm font-semibold">
-        Surface {index + 1}
-      </legend>
-      <div className="mb-3 flex flex-wrap items-end gap-3">
-        <label className="grid min-w-36 flex-1 gap-1.5 text-sm font-medium">
-          Surface type
-          <select
-            className={fieldClass}
-            value={kind}
-            onChange={(event) =>
-              onChange({
-                ...surface,
-                kind: event.target.value as SurfaceKind,
-                boundary: "measured",
-              })
-            }
-          >
-            {Object.entries(surfaceLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {(kind === "floor" || kind === "ceiling") && (
-          <label className="grid min-w-36 flex-1 gap-1.5 text-sm font-medium">
-            Outside face
-            <select
-              className={fieldClass}
-              value={boundary}
-              onChange={(event) =>
-                onChange({
-                  ...surface,
-                  boundary: event.target.value as SurfaceFields["boundary"],
-                })
-              }
-            >
-              <option value="measured">Measured</option>
-              {kind === "floor" ? (
-                <option value="raised">Raised floor</option>
-              ) : (
-                <option value="exposed">Exposed roof</option>
-              )}
-            </select>
-          </label>
-        )}
-        {onRemove && (
-          <Button
-            type="button"
-            intent="outline"
-            size="sm"
-            onClick={onRemove}
-            aria-label={`Remove surface ${index + 1}`}
-          >
-            Remove
-          </Button>
-        )}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-        {isOpening(kind) ? (
-          <>
-            <NumberField
-              name={`${id}-width`}
-              label="Width"
-              unit="m"
-              min={0.01}
-              defaultValue={defaults?.opening?.width}
-            />
-            <NumberField
-              name={`${id}-height`}
-              label="Height"
-              unit="m"
-              min={0.01}
-              defaultValue={defaults?.opening?.height}
-            />
-            <label className="grid gap-1.5 text-sm font-medium">
-              Seal condition
-              <select
-                name={`${id}-seal`}
-                className={fieldClass}
-                defaultValue={defaults?.opening?.seal ?? "moderate"}
-              >
-                {Object.entries(sealLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
-        ) : (
-          <NumberField
-            name={`${id}-area`}
-            label="Net surface area"
-            unit="m²"
-            min={0.01}
-            defaultValue={defaults?.area}
-          />
-        )}
-        <NumberField
-          name={`${id}-inside`}
-          label="Inside surface"
-          unit="°C"
-          min={-273.14}
-          defaultValue={defaults?.insideTemperature}
-        />
-        {boundary === "measured" && (
-          <NumberField
-            name={`${id}-outside`}
-            label="Outside surface"
-            unit="°C"
-            min={-273.14}
-            defaultValue={defaults?.outsideTemperature}
-          />
-        )}
-      </div>
-    </fieldset>
+    <div className="grid gap-2 text-sm">
+      <span id={id} className="font-medium">{label}</span>
+      <output
+        aria-labelledby={id}
+        aria-live="off"
+        className="flex min-h-12 items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted px-3 text-base tabular-nums text-muted-foreground"
+      >
+        {value || "—"}
+        <span className="text-xs">{unit}</span>
+      </output>
+    </div>
   );
 }
