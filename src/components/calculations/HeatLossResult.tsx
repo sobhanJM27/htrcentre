@@ -4,6 +4,7 @@ import type { HeatLossResult, SurfaceKind } from "@/utils/heatLoss";
 import { actionClass, panelClass } from "./HeatLossFields";
 import { formatNumber, surfaceLabels, type RoomInput } from "./heatLossForm";
 import type { HeatingPeriod } from "./HeatLossSetup";
+import RetrofitRecommendations from "./RetrofitRecommendations";
 
 const paths = [
   { kind: "wall", label: "Walls", color: "#6154db" },
@@ -163,6 +164,7 @@ export default function HeatLossSummary({
       <p className="text-sm leading-relaxed text-muted-foreground">
         The energy estimate describes heat lost from the measured rooms before accounting for heating-system efficiency.
       </p>
+      <RetrofitRecommendations result={result} rooms={rooms} />
       <Button type="button" className={actionClass} onClick={() => void share()}>{canShare ? "Share results" : "Copy results"}</Button>
       {shareMessage && <p role="status" className="text-sm text-muted-foreground">{shareMessage}</p>}
     </div>

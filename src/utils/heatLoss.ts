@@ -102,6 +102,7 @@ function calculateRoomLoss(
     window: 0,
     door: 0,
   };
+  const componentResults: { area: number; deltaT: number; currentRValue: number; conductionWatts: number }[] = [];
 
   // Steps 6 and 8–9: estimate loss in the current condition.
   for (const surface of surfaces) {
@@ -118,6 +119,12 @@ function calculateRoomLoss(
     }
 
     const surfaceConduction = conductionPerDegree * temperatureDifference;
+    componentResults.push({
+      area: surface.area,
+      deltaT: temperatureDifference,
+      currentRValue: resistance,
+      conductionWatts: surfaceConduction,
+    });
     const surfaceRadiation =
       radiatingArea *
       (indoorFourthPower - (surface.insideTemperature + kelvinOffset) ** 4);
@@ -157,6 +164,7 @@ function calculateRoomLoss(
     totalWatts,
     annualEnergy,
     surfaceWatts,
+    componentResults,
   };
 }
 
