@@ -62,3 +62,21 @@ export function displayTemperature(value: number, unit: TemperatureUnit) {
 export const formatNumber = new Intl.NumberFormat("en", {
   maximumFractionDigits: 2,
 });
+
+export type SavingsSettings = {
+  rate: string;
+  currency: string;
+  efficiency: string;
+  annualDegreeDays: string;
+};
+
+export const defaultSavingsSettings: SavingsSettings = {
+  rate: "0.28",
+  currency: "GBP",
+  efficiency: "1",
+  annualDegreeDays: "",
+};
+
+export function formatMoney(value: number, currency: string) {
+  return new Intl.NumberFormat("en", { style: "currency", currency }).format(value);
+}

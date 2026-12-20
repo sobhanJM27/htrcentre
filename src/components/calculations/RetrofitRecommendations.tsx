@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import Button from "@/components/ui/Button";
 import { getRetrofitCategories, getRetrofitProducts, retrofitImageUrl } from "@/api/retrofit";
 import type { RetrofitProduct } from "@/types/retrofit";
@@ -13,6 +13,7 @@ import {
   type RetrofitInput,
   type RetrofitOption,
 } from "@/utils/retrofit";
+import type { RetrofitSelections } from "@/utils/retrofitImpact";
 import { fieldClass, NumberField, panelClass } from "./HeatLossFields";
 import { formatNumber, surfaceLabels, type RoomInput } from "./heatLossForm";
 
@@ -62,9 +63,16 @@ function ProductRow({ variant }: { variant: ProductVariant }) {
   );
 }
 
-function OptionCard({ option, labels }: { option: RetrofitOption; labels?: string[] }) {
+const optionKey = (option: RetrofitOption) => JSON.stringify(option.products.map(variantKey).sort());
+
+function OptionCard({ option, labels, selected, onSelect }: {
+  option: RetrofitOption;
+  labels?: string[];
+  selected: boolean;
+  onSelect: () => void;
+}) {
   return (
-    <article className={`grid gap-4 rounded-lg border bg-card p-4 ${labels?.includes("Recommended") ? "border-[#27835d]" : "border-border"}`}>
+    <article className={`grid gap-4 rounded-lg border bg-card p-4 ${selected ? "border-[#27835d] ring-2 ring-[#27835d]/30" : labels?.includes("Recommended") ? "border-[#27835d]" : "border-border"}`}>
       {labels?.length ? (
         <div className="flex flex-wrap gap-2">
           {labels.map(label => <span key={label} className="rounded-md bg-[#27835d]/10 px-2.5 py-1 text-xs font-semibold text-[#237b57] dark:text-primary">{label}</span>)}
@@ -87,6 +95,10 @@ function OptionCard({ option, labels }: { option: RetrofitOption; labels?: strin
         <span>{format(option.efficiency)} W saved per cost unit</span>
         <span className={option.meetsTarget ? "font-medium text-[#237b57] dark:text-primary" : ""}>{option.meetsTarget ? "Meets target" : "Below target"}</span>
       </div>
+      <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm font-medium">
+        <input type="checkbox" className="size-5 shrink-0 accent-[#237b57]" checked={selected} onChange={onSelect} />
+        {selected ? "Selected for retrofit" : "Select for retrofit"}
+      </label>
     </article>
   );
 }
@@ -146,11 +158,13 @@ function CompatiblePairs({ variants, pairs, onChange }: {
   );
 }
 
-function ProductOptions({ component, products, settings, onChange }: {
+function ProductOptions({ component, products, settings, onChange, selection, onSelect }: {
   component: ComponentEstimate;
   products: RetrofitProduct[];
   settings: RecommendationSettings;
   onChange: (settings: RecommendationSettings) => void;
+  selection?: RetrofitOption;
+  onSelect: (option: RetrofitOption | undefined) => void;
 }) {
   const { target, budget, type, pairs } = settings;
   const activeProducts = products.filter(product => product.isActive && product.category);
@@ -185,6 +199,8 @@ function ProductOptions({ component, products, settings, onChange }: {
     }
   }
   const alternatives = recommendation?.alternatives.filter(option => !featured.has(option)) ?? [];
+  const isSelected = (option: RetrofitOption) => selection !== undefined && optionKey(selection) === optionKey(option);
+  const selectOption = (option: RetrofitOption) => onSelect(isSelected(option) ? undefined : option);
 
   return (
     <div className="grid gap-4">
@@ -198,7 +214,12 @@ function ProductOptions({ component, products, settings, onChange }: {
           </select>
         </label>}
       </div>
-      <CompatiblePairs variants={variants} pairs={pairs} onChange={pairs => onChange({ ...settings, pairs })} />
+      <CompatiblePairs variants={variants} pairs={pairs} onChange={nextPairs => {
+        onChange({ ...settings, pairs: nextPairs });
+        if (selection?.products.length === 2 && !nextPairs.some(pair => JSON.stringify(pair.map(variantKey).sort()) === optionKey(selection))) {
+          onSelect(undefined);
+        }
+      }} />
       {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
       {recommendation && (
         <>
@@ -209,11 +230,11 @@ function ProductOptions({ component, products, settings, onChange }: {
           {!variants.length && <p role="status" className="rounded-lg bg-card p-3 text-sm text-muted-foreground">No products with a positive R-value and material price are available for this component and installation type.</p>}
           {variants.length > 0 && !recommendation.alternatives.length && <p role="status" className="rounded-lg bg-card p-3 text-sm text-muted-foreground">No suitable product fits this budget. Increase or clear the budget to see more options.</p>}
           {recommendation.alternatives.length > 0 && !recommendation.recommended && <p role="status" className="rounded-lg border border-border bg-card p-3 text-sm">No available option achieves the {format(recommendation.targetReduction)}% target with the current filters. The best available options are shown below.</p>}
-          {[...featured].map(([option, labels]) => <OptionCard key={JSON.stringify(option.products.map(variantKey))} option={option} labels={labels} />)}
+          {[...featured].map(([option, labels]) => <OptionCard key={optionKey(option)} option={option} labels={labels} selected={isSelected(option)} onSelect={() => selectOption(option)} />)}
           {alternatives.length > 0 && (
             <details className="grid rounded-lg border border-border bg-card p-3">
               <summary className="cursor-pointer text-sm font-semibold">Compare {alternatives.length} more cost-effective {alternatives.length === 1 ? "alternative" : "alternatives"}</summary>
-              <div className="mt-3 grid gap-3">{alternatives.map(option => <OptionCard option={option} key={JSON.stringify(option.products.map(variantKey))} />)}</div>
+              <div className="mt-3 grid gap-3">{alternatives.map(option => <OptionCard option={option} key={optionKey(option)} selected={isSelected(option)} onSelect={() => selectOption(option)} />)}</div>
             </details>
           )}
         </>
@@ -235,7 +256,12 @@ function ProductOptions({ component, products, settings, onChange }: {
   );
 }
 
-export default function RetrofitRecommendations({ result, rooms }: { result: HeatLossResult; rooms: RoomInput[] }) {
+export default function RetrofitRecommendations({ result, rooms, selections, onSelect }: {
+  result: HeatLossResult;
+  rooms: RoomInput[];
+  selections: RetrofitSelections;
+  onSelect: (componentId: string, option: RetrofitOption | undefined) => void;
+}) {
   const components: ComponentEstimate[] = rooms.flatMap((room, roomIndex) => room.components.map((component, componentIndex) => ({
     ...result.rooms[roomIndex].componentResults[componentIndex],
     componentId: component.id,
@@ -249,14 +275,18 @@ export default function RetrofitRecommendations({ result, rooms }: { result: Hea
   const categories = useQuery({
     queryKey: ["retrofit-categories"], queryFn: ({ signal }) => getRetrofitCategories(signal), staleTime: catalogueStaleTime, retry: 1,
   });
-  const category = categories.data?.find(item => item.title.trim().toLowerCase() === component?.kind);
-  const products = useQuery({
-    queryKey: ["retrofit-products", category?.id],
-    queryFn: ({ signal }) => getRetrofitProducts(category!.id, signal),
-    enabled: category !== undefined,
-    staleTime: catalogueStaleTime,
-    retry: 1,
+  const relevantCategories = (categories.data ?? []).filter(item => components.some(component => component.kind === item.title.trim().toLowerCase()));
+  const categoryIndex = relevantCategories.findIndex(item => item.title.trim().toLowerCase() === component?.kind);
+  const productQueries = useQueries({
+    queries: relevantCategories.map(category => ({
+      queryKey: ["retrofit-products", category.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => getRetrofitProducts(category.id, signal),
+      staleTime: catalogueStaleTime,
+      retry: 1,
+    })),
   });
+  const products = productQueries[categoryIndex];
+  const selectedComponents = components.filter(item => selections[item.componentId]);
 
   if (!component) return null;
 
@@ -264,8 +294,25 @@ export default function RetrofitRecommendations({ result, rooms }: { result: Hea
     <section className={`${panelClass} grid gap-4`} aria-label="Retrofit product recommendations">
       <div className="grid gap-1">
         <h2 className="text-xl font-semibold">Recommended retrofit products</h2>
-        <p className="text-sm leading-relaxed text-muted-foreground">Choose a measured component and compare products against your heat loss target and material budget.</p>
+        <p className="text-sm leading-relaxed text-muted-foreground">Choose one retrofit option per component. You can select options for multiple rooms and compare the combined savings.</p>
       </div>
+      {selectedComponents.length > 0 && (
+        <div className="grid gap-3 rounded-lg border border-[#27835d]/40 bg-card p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold">Selected retrofits ({selectedComponents.length})</h3>
+            <a href="#retrofit-savings" className="text-sm font-medium text-[#237b57] underline underline-offset-2 dark:text-primary">View savings</a>
+          </div>
+          {selectedComponents.map(item => (
+            <div key={item.componentId} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-sm">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{item.roomName} — {item.name}</p>
+                <p className="break-words text-muted-foreground">{selections[item.componentId].products.map(product => `${product.name} (${product.sizeText})`).join(" + ")}</p>
+              </div>
+              <Button type="button" intent="outline" size="sm" onClick={() => onSelect(item.componentId, undefined)}>Remove</Button>
+            </div>
+          ))}
+        </div>
+      )}
       <label className="grid gap-2 text-sm font-medium">Room and component
         <select className={fieldClass} value={component.componentId} onChange={event => setSelectedId(event.target.value)}>
           {components.map(item => <option key={item.componentId} value={item.componentId}>{item.roomName} — {item.name} ({surfaceLabels[item.kind]})</option>)}
@@ -281,7 +328,7 @@ export default function RetrofitRecommendations({ result, rooms }: { result: Hea
           <p>Could not load product categories.</p><Button type="button" intent="outline" size="fit" onClick={() => void categories.refetch()}>Retry</Button>
         </div>
       ) : categories.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading product categories…</p>
-        : !category ? <p role="status" className="text-sm text-muted-foreground">No catalogue category is available for this component.</p>
+        : !products ? <p role="status" className="text-sm text-muted-foreground">No catalogue category is available for this component.</p>
           : products.isError ? (
             <div role="alert" className="grid gap-2 rounded-lg border border-border bg-card p-3 text-sm">
               <p>Could not load the complete product catalogue for this component.</p><Button type="button" intent="outline" size="fit" onClick={() => void products.refetch()}>Retry</Button>
@@ -289,6 +336,8 @@ export default function RetrofitRecommendations({ result, rooms }: { result: Hea
           ) : products.isPending ? <p role="status" className="text-sm text-muted-foreground">Loading all products for {surfaceLabels[component.kind].toLowerCase()}…</p>
             : <ProductOptions key={component.componentId} component={component} products={products.data ?? []}
                 settings={settings[component.componentId] ?? defaultSettings}
+                selection={selections[component.componentId]}
+                onSelect={option => onSelect(component.componentId, option)}
                 onChange={value => setSettings(current => ({ ...current, [component.componentId]: value }))} />}
     </section>
   );

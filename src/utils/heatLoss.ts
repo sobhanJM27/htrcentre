@@ -163,6 +163,7 @@ function calculateRoomLoss(
     infiltration,
     totalWatts,
     annualEnergy,
+    wattsPerDegree,
     surfaceWatts,
     componentResults,
   };
@@ -189,7 +190,7 @@ export function calculateHeatLoss(
       "Check your measurements. The total exceeds the calculation range.",
     );
   }
-  return { rooms: roomResults, totalWatts, annualEnergy };
+  return { rooms: roomResults, totalWatts, annualEnergy, heatingDegreeDays };
 }
 
 export type HeatLossResult = ReturnType<typeof calculateHeatLoss>;

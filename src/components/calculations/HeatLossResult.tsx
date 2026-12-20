@@ -2,9 +2,12 @@ import { useState } from "react";
 import Button from "@/components/ui/Button";
 import type { HeatLossResult, SurfaceKind } from "@/utils/heatLoss";
 import { actionClass, panelClass } from "./HeatLossFields";
-import { formatNumber, surfaceLabels, type RoomInput } from "./heatLossForm";
+import { defaultSavingsSettings, formatMoney, formatNumber, surfaceLabels, type RoomInput } from "./heatLossForm";
 import type { HeatingPeriod } from "./HeatLossSetup";
 import RetrofitRecommendations from "./RetrofitRecommendations";
+import { calculateRetrofitImpact, heatingEnergyComparison, type RetrofitSelections } from "@/utils/retrofitImpact";
+import type { RetrofitOption } from "@/utils/retrofit";
+import RetrofitSavings from "./RetrofitSavings";
 
 const paths = [
   { kind: "wall", label: "Walls", color: "#6154db" },
@@ -16,6 +19,30 @@ const paths = [
 
 const formatDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
+type HeatLossPart = { label: string; color: string; before: number; after: number };
+
+function HeatLossDonut({ parts, stage }: { parts: HeatLossPart[]; stage: "before" | "after" }) {
+  const total = parts.reduce((sum, part) => sum + part[stage], 0);
+  let start = 0;
+  const segments: string[] = [];
+  for (const part of parts) {
+    if (part[stage] <= 0) continue;
+    const end = start + part[stage] / total * 100;
+    segments.push(`${part.color} ${start}% ${end}%`);
+    start = end;
+  }
+  return (
+    <div className="grid justify-items-center gap-2">
+      <h3 className="text-sm font-semibold">{stage === "before" ? "Before retrofit" : "After retrofit"}</h3>
+      <div className="grid aspect-square w-40 place-items-center rounded-full bg-muted sm:w-44" style={segments.length ? { backgroundImage: `conic-gradient(${segments.join(", ")})` } : undefined}>
+        <div className="grid size-28 place-items-center rounded-full bg-card text-center text-sm font-medium text-muted-foreground sm:size-32">
+          <span><strong className="block text-lg text-card-foreground tabular-nums">{formatNumber.format(total)} W</strong>Total loss</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function HeatLossSummary({
   result,
   rooms,
@@ -26,31 +53,44 @@ export default function HeatLossSummary({
   period?: HeatingPeriod;
 }) {
   const [shareMessage, setShareMessage] = useState("");
+  const [selections, setSelections] = useState<RetrofitSelections>({});
+  const [savingsSettings, setSavingsSettings] = useState(defaultSavingsSettings);
+  const impact = calculateRetrofitImpact(result, rooms, selections);
+  const annualDegreeDays = Number(savingsSettings.annualDegreeDays);
+  const hasAnnualDegreeDays = savingsSettings.annualDegreeDays.trim() !== "" && Number.isFinite(annualDegreeDays) && annualDegreeDays >= 0;
+  const annual = !period || hasAnnualDegreeDays;
+  const comparison = heatingEnergyComparison(impact, period && hasAnnualDegreeDays ? annualDegreeDays : result.heatingDegreeDays);
+  const rate = Number(savingsSettings.rate);
+  const efficiency = Number(savingsSettings.efficiency);
+  const money = comparison.saved / efficiency * rate;
+  const moneySaved = savingsSettings.rate.trim() !== "" && rate >= 0 && efficiency > 0 && Number.isFinite(rate) && Number.isFinite(efficiency) && Number.isFinite(money) ? money : undefined;
+  const reduction = impact.beforeWatts > 0 ? 100 * impact.wattsSaved / impact.beforeWatts : 0;
   const canShare = typeof navigator.share === "function";
   const energyLabel = period ? "Heating energy for this period" : "Estimated annual heating energy";
   const energyUnit = period ? "kWh" : "kWh/year";
-  const parts = [
-    ...paths.map(({ kind, label, color }) => ({
-      label,
-      color,
-      watts: result.rooms.reduce((total, room) => total + room.surfaceWatts[kind], 0),
-    })),
+  const parts: HeatLossPart[] = [
+    ...paths.map(({ kind, label, color }) => {
+      const before = result.rooms.reduce((total, room) => total + room.surfaceWatts[kind], 0);
+      return { label, color, before, after: Math.max(0, before - impact.savedByKind[kind]) };
+    }),
     {
       label: "Air leakage",
       color: "#9b55b9",
-      watts: result.rooms.reduce((total, room) => total + room.infiltration, 0),
+      before: result.rooms.reduce((total, room) => total + room.infiltration, 0),
+      after: result.rooms.reduce((total, room) => total + room.infiltration, 0),
     },
-  ].filter((part) => part.watts > 0);
-  const chartTotal = parts.reduce((total, part) => total + part.watts, 0);
-  let start = 0;
-  const chartSegments = parts.map(({ color, watts }) => {
-    const end = start + (watts / chartTotal) * 100;
-    const segment = `${color} ${start}% ${end}%`;
-    start = end;
-    return segment;
-  });
+  ].filter((part) => part.before > 0);
   const maxRoomEnergy = Math.max(...result.rooms.map((room) => room.annualEnergy));
   const periodLabel = period ? formatDate.formatRange(new Date(period.start), new Date(period.end)) : undefined;
+
+  function selectRetrofit(componentId: string, option: RetrofitOption | undefined) {
+    setSelections(current => {
+      const next = { ...current };
+      if (option) next[componentId] = option;
+      else delete next[componentId];
+      return next;
+    });
+  }
 
   async function share() {
     const text = [
@@ -60,6 +100,14 @@ export default function HeatLossSummary({
       ...(periodLabel ? [periodLabel] : []),
       "",
       ...result.rooms.map((room) => `${room.name}: ${formatNumber.format(room.totalWatts)} W · ${formatNumber.format(room.annualEnergy)} ${energyUnit}`),
+      ...(impact.count ? [
+        "",
+        `Selected retrofits: ${impact.count}`,
+        `Heat loss after retrofit: ${formatNumber.format(impact.afterWatts)} W`,
+        `Heat loss saved: ${formatNumber.format(impact.wattsSaved)} W (${formatNumber.format(reduction)}%)`,
+        `${annual ? "Annual heating energy saved" : "Heating energy saved in period"}: ${formatNumber.format(comparison.saved)} ${annual ? "kWh/year" : "kWh"}`,
+        ...(moneySaved === undefined ? [] : [`Estimated ${annual ? "annual" : "period"} bill savings: ${formatMoney(moneySaved, savingsSettings.currency)}`]),
+      ] : []),
     ].join("\n");
 
     setShareMessage("");
@@ -97,27 +145,26 @@ export default function HeatLossSummary({
       <section className={panelClass}>
         <h2 className="text-xl font-semibold">Heat loss analysis</h2>
         {parts.length ? (
-          <div className="mt-4 grid items-center gap-6 sm:grid-cols-[11rem_1fr]">
-            <div
-              aria-hidden="true"
-              className="grid aspect-square w-44 place-items-center justify-self-center rounded-full"
-              style={{ backgroundImage: `conic-gradient(${chartSegments.join(", ")})` }}
-            >
-              <div className="grid size-32 place-items-center rounded-full bg-card text-center text-sm font-medium text-muted-foreground">
-                <span><strong className="block text-lg text-card-foreground">{formatNumber.format(result.totalWatts)} W</strong>Total loss</span>
-              </div>
+          <div className="mt-4 grid gap-5">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <HeatLossDonut parts={parts} stage="before" />
+              <HeatLossDonut parts={parts} stage="after" />
             </div>
-            <dl className="grid gap-2 text-sm">
-              {parts.map(({ label, color, watts }) => (
-                <div key={label} className="flex items-center justify-between gap-3">
-                  <dt className="flex items-center gap-2 text-muted-foreground">
-                    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
-                    {label}
-                  </dt>
-                  <dd className="text-end font-medium tabular-nums">{formatNumber.format(watts)} W</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="rounded-lg border border-[#27835d]/30 bg-[#27835d]/5 p-3 text-center" aria-live="polite">
+              <p className="text-sm text-muted-foreground">Estimated reduction in total heat loss</p>
+              <p className="text-xl font-semibold text-[#237b57] dark:text-primary tabular-nums">{formatNumber.format(impact.wattsSaved)} W · {formatNumber.format(reduction)}%</p>
+            </div>
+            <table className="w-full text-sm">
+              <thead className="text-muted-foreground"><tr><th scope="col" className="py-2 text-start font-medium">Source</th><th scope="col" className="py-2 text-end font-medium">Before (W)</th><th scope="col" className="py-2 text-end font-medium">After (W)</th></tr></thead>
+              <tbody>{parts.map(({ label, color, before, after }) => (
+                <tr key={label} className="border-t border-border">
+                  <th scope="row" className="py-2 text-start font-normal"><span className="inline-flex items-center gap-2"><span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />{label}</span></th>
+                  <td className="py-2 text-end tabular-nums">{formatNumber.format(before)}</td>
+                  <td className="py-2 text-end tabular-nums">{formatNumber.format(after)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+            <p className="text-xs text-muted-foreground">Retrofit estimates update conduction using the selected products’ R-values. Measured radiation and air leakage are held constant.</p>
           </div>
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">No heat loss was estimated from these measurements.</p>
@@ -164,7 +211,8 @@ export default function HeatLossSummary({
       <p className="text-sm leading-relaxed text-muted-foreground">
         The energy estimate describes heat lost from the measured rooms before accounting for heating-system efficiency.
       </p>
-      <RetrofitRecommendations result={result} rooms={rooms} />
+      <RetrofitRecommendations result={result} rooms={rooms} selections={selections} onSelect={selectRetrofit} />
+      <RetrofitSavings impact={impact} energy={comparison} annual={annual} period={Boolean(period)} settings={savingsSettings} onChange={setSavingsSettings} moneySaved={moneySaved} />
       <Button type="button" className={actionClass} onClick={() => void share()}>{canShare ? "Share results" : "Copy results"}</Button>
       {shareMessage && <p role="status" className="text-sm text-muted-foreground">{shareMessage}</p>}
     </div>
