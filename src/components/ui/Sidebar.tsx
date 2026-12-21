@@ -17,17 +17,21 @@ const Sidebar = ({ open, setOpen }: SidebarProps) => {
   return (
     <>
       <aside
+        id="mobile-navigation"
+        aria-label="Mobile navigation"
+        aria-hidden={!open}
+        inert={!open}
         className={cn(
-          "hidden fixed top-0 left-0 z-40 w-64 bg-sidebar-background text-sidebar-foreground rounded-xl max-sidebar:flex flex-col gap-2 border-2 border-sidebar-border opacity-0 translate-x-full transition-all duration-300",
-          { "opacity-100 translate-x-0 z-50": open },
+          "fixed top-0 left-0 z-50 flex max-h-dvh w-64 max-w-[85vw] flex-col gap-2 overflow-y-auto rounded-xl border-2 border-sidebar-border bg-sidebar-background text-sidebar-foreground transition-[translate,opacity,visibility] duration-300 motion-reduce:transition-none md:hidden",
+          open ? "visible translate-x-0 opacity-100 pointer-events-auto" : "invisible -translate-x-full opacity-0 pointer-events-none",
         )}
       >
         <div className="flex justify-between items-start p-6 border-b border-border">
           <div className="flex flex-col gap-2">
-            <Image src="./logo.png" size="2rem" />
+            <Image src="/logo.png" size="2rem" />
             <Slogan />
           </div>
-          <button onClick={() => setOpen(false)}>
+          <button type="button" aria-label="Close navigation" onClick={() => setOpen(false)}>
             <IconWrapper hasHoverEffect={false} className="p-2">
               <Close className="w-5 h-5" />
             </IconWrapper>
@@ -40,6 +44,7 @@ const Sidebar = ({ open, setOpen }: SidebarProps) => {
               url={item.path}
               text={item.name}
               place="sidebar"
+              onNavigate={() => setOpen(false)}
             />
           ))}
         </ul>

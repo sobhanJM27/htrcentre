@@ -9,9 +9,10 @@ export type BackdropProps = {
 const BackDrop = ({ open, setOpen }: BackdropProps) => {
   return (
     <div
+      aria-hidden="true"
       className={cn(
-        "hidden fixed top-0 left-0 w-full h-full bg-black/10 z-30",
-        open && "block",
+        "fixed inset-0 z-30 bg-black/10 transition-[opacity,visibility] duration-300 motion-reduce:transition-none md:hidden",
+        open ? "visible opacity-100 pointer-events-auto" : "invisible opacity-0 pointer-events-none",
       )}
       onClick={() => setOpen(false)}
     ></div>

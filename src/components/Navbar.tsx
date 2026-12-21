@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import MobileNav from "./ui/MobileNav";
 import Sidebar from "./ui/Sidebar";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,23 @@ import ThemeToggle from "./ThemeToggle";
 
 const Navbar = () => {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      desktop.removeEventListener("change", closeOnDesktop);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
 
   return (
     <header
@@ -42,7 +59,7 @@ const Navbar = () => {
           <ThemeToggle />
         </div>
       </nav>
-      <MobileNav setOpen={setOpen} />
+      <MobileNav open={open} setOpen={setOpen} />
     </header>
   );
 };
